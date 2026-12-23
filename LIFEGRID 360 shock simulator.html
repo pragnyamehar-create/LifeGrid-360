@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LIFEGRID 360 shock simulator</title>
+<meta name="claude:search" content="A prototype family financial shock simulator. Enter household costs, savings and life cover to see how long money lasts if income pauses, and the gap if the earner is lost. White and blue calculator dashboard.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff;--soft:#e9f6fe;--ink:#0b2e63;--blue:#0a66e8;--gap:#c25a00;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#081830;--soft:#10294d;--ink:#e6f2ff;--blue:#4da3ff;--gap:#ffab5c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#081830;--soft:#10294d;--ink:#e6f2ff;--blue:#4da3ff;--gap:#ffab5c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:24px 16px}
+h1{margin:0;font-size:28px}h2{font-size:19px;margin:0 0 12px}
+.cols{display:flex;flex-wrap:wrap;gap:24px;margin-top:20px}
+.in{flex:1 1 280px}.out{flex:2 1 420px}
+label{display:block;margin-bottom:10px}
+input{display:block;width:100%;font:inherit;padding:8px 10px;border:1px solid var(--blue);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=range]{padding:0;border:0;accent-color:var(--blue)}
+button{font:inherit;padding:8px 14px;border:0;border-radius:8px;background:var(--blue);color:var(--bg);cursor:pointer}
+section{background:var(--soft);border-radius:14px;padding:18px;margin-bottom:16px}
+.big{font-size:40px;font-weight:700;margin:0}
+.bar{display:flex;height:28px;border-radius:6px;overflow:hidden;background:var(--bg);margin:8px 0}
+.bar i{background:var(--blue)}.bar b{background:var(--gap)}
+.g{color:var(--gap);font-weight:700}
+small{display:block}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;margin:10px 0}
+.cal span{border-radius:6px;padding:6px 2px;text-align:center;font-size:12px;background:var(--blue);color:var(--bg)}
+.cal span.no{background:var(--gap)}
+</style>
+</head>
+<body>
+<main>
+<h1>LIFEGRID 360 shock simulator</h1>
+<p>See how long a family’s money lasts. It starts with a made-up sample household; change any figure.</p>
+<div class="cols">
+<div class="in" id="in"></div>
+<div class="out" aria-live="polite">
+<section>
+<h2>If income pauses</h2>
+<label><span id="ml"></span><input type="range" id="months" min="1" max="36" value="12"></label>
+<label>Other monthly income during the pause (₹)<input type="number" id="other" min="0" value="0"></label>
+<p class="big" id="run"></p>
+<div class="bar" id="barA"></div>
+<p id="textA"></p>
+<p id="first" class="g"></p>
+<div class="cal" id="cal"></div>
+<h2>Try a fix</h2>
+<label><span id="cl"></span><input type="range" id="cut" min="0" max="40" step="5" value="0"></label>
+<label>Extra emergency savings (₹)<input type="number" id="extra" min="0" value="0"></label>
+<p id="fix"></p>
+</section>
+<section>
+<h2>If the primary earner is lost</h2>
+<p class="big" id="gapB"></p>
+<div class="bar" id="barB"></div>
+<p id="textB"></p>
+</section>
+<small>An estimate, not advice or a prediction. It ignores inflation, investment returns, taxes and other insurance. Life cover counts only in the second scenario and depends on policy terms. Figures stay in this page and are not sent anywhere.</small>
+</div>
+</div>
+</main>
+<script>
+const FIELDS=[['living','Monthly living costs (₹)',45000],['emi','Monthly loan EMI (₹)',20000],['edu','Monthly education fees (₹)',10000],['savings','Savings you can use now (₹)',600000],['cover','Life insurance cover (₹)',5000000],['loan','Outstanding loan (₹)',2500000],['goal','Future education fund needed (₹)',1000000],['years','Years the family needs support',10]];
+const $=id=>document.getElementById(id);
+$('in').innerHTML='<h2>Your household</h2>'+FIELDS.map(([k,l,v])=>`<label>${l}<input type="number" min="0" id="${k}" value="${v}"></label>`).join('')+'<button id="reset">Restore sample</button>';
+const val=id=>Math.max(0,Number($(id).value)||0);
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+
+// Pure functions: the same logic can move to your FastAPI backend.
+function incomePause(d,months,other){
+  const burn=Math.max(0,d.living+d.emi+d.edu-other);
+  return {burn,runway:burn?d.savings/burn:Infinity,need:burn*months,shortfall:Math.max(0,burn*months-d.savings)};
+}
+function earnerLoss(d){
+  const need=d.loan+d.goal+d.living*12*d.years;
+  const have=d.savings+d.cover;
+  return {need,have,gap:Math.max(0,need-have)};
+}
+function bar(el,covered,need){
+  const p=need?Math.min(100,covered/need*100):100;
+  el.innerHTML=`<i style="width:${p}%"></i><b style="width:${100-p}%"></b>`;
+}
+function update(){
+  const d=Object.fromEntries(FIELDS.map(([k])=>[k,val(k)]));
+  const m=val('months'),a=incomePause(d,m,val('other')),b=earnerLoss(d);
+  const fixed={...d,living:d.living*(1-val('cut')/100),savings:d.savings+val('extra')};
+  const f=incomePause(fixed,m,val('other'));
+  const show=x=>x.burn?x.runway.toFixed(1)+' months':'no limit';
+  $('cl').textContent=`Trim living costs by ${val('cut')}%`;
+  $('fix').innerHTML=`Runway: ${show(a)} now, <b>${show(f)}</b> with these changes.`;
+  const now=new Date();
+  const month=i=>new Date(now.getFullYear(),now.getMonth()+i+1,1).toLocaleDateString('en-IN',{month:'short',year:'2-digit'});
+  const ok=i=>f.burn*(i+1)<=fixed.savings;
+  $('cal').innerHTML=Array.from({length:m},(_,i)=>`<span class="${ok(i)?'':'no'}">${month(i)}<br>${ok(i)?'paid':'short'}</span>`).join('');
+  const s=Array.from({length:m},(_,i)=>i).find(i=>!ok(i));
+  $('first').textContent=s===undefined?'Every month in this pause is covered.':`First month the family falls short: ${month(s)}`;
+  $('ml').textContent=`Length of pause: ${m} months`;
+  $('run').textContent=a.burn?`${a.runway.toFixed(1)} months of runway`:'Income covers all costs';
+  bar($('barA'),d.savings,a.need);
+  $('textA').innerHTML=`${inr(a.burn)} a month × ${m} = ${inr(a.need)} needed. <span class="g">Shortfall: ${inr(a.shortfall)}</span>`;
+  $('gapB').textContent=b.gap?`${inr(b.gap)} gap`:'No gap on these inputs';
+  bar($('barB'),b.have,b.need);
+  $('textB').innerHTML=`Need: loan ${inr(d.loan)} + education ${inr(d.goal)} + living costs for ${d.years} years ${inr(d.living*12*d.years)} = <b>${inr(b.need)}</b><br>Have: savings + cover = <b>${inr(b.have)}</b>`;
+}
+document.addEventListener('input',update);
+$('reset').onclick=()=>{FIELDS.forEach(([k,,v])=>$(k).value=v);$('months').value=12;$('other').value=0;$('cut').value=0;$('extra').value=0;update()};
+update();
+</script>
+</body>
+</html>
