@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LIFEGRID 360 – Family Financial Shock Simulator</title>
+<style>
+:root{--bg:#fff;--soft:#eef6fd;--ink:#0b2e63;--blue:#0a66e8;--gap:#b45000;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#081830;--soft:#10294d;--ink:#e6f2ff;--blue:#4da3ff;--gap:#ffab5c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 16px}
+h1{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.2}h2{font-size:20px;margin:0 0 10px}h3{font-size:16px;margin:18px 0 8px}
+.cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.in{flex:1 1 280px}.out{flex:2 1 320px;min-width:0}
+section,fieldset{background:var(--soft);border:0;border-radius:12px;padding:18px;margin:0 0 16px}
+legend{float:left;width:100%;font-weight:700;margin-bottom:10px;padding:0}legend+*{clear:both}
+label{display:block;margin-bottom:10px}
+input{display:block;width:100%;font:inherit;padding:8px 10px;border:1px solid var(--blue);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=range]{padding:0;border:0;accent-color:var(--blue)}
+input[type=checkbox]{display:inline;width:auto;margin-right:8px}
+button{font:inherit;padding:8px 14px;border:0;border-radius:8px;background:var(--blue);color:var(--bg);cursor:pointer}
+.big{font-size:38px;font-weight:700;margin:0}
+.bar{display:flex;height:24px;border-radius:6px;overflow:hidden;background:var(--bg);margin:8px 0}
+.bar i{background:var(--blue)}.bar b{background:var(--gap)}
+.g{color:var(--gap);font-weight:700}
+.people{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.people span{width:30px;height:30px;border-radius:50%;background:var(--blue);border:3px solid var(--blue)}
+.people span.dep{background:transparent}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
+.cal span{border-radius:6px;padding:6px 2px;text-align:center;font-size:12px;background:var(--blue);color:var(--bg)}
+.cal span.no{background:var(--gap)}
+.insight{border-left:5px solid var(--blue)}
+small{display:block}
+.top{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.top a{flex:1 1 200px;background:var(--soft);border-radius:12px;padding:14px;color:var(--ink);text-decoration:none}
+.top b{display:block;font-size:28px}
+.warn{display:block;color:var(--gap);font-style:normal;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>LIFEGRID 360 – Family Financial Shock Simulator</h1>
+<p>Understand the impact. Prepare your family. Protect their future.<br><small>Starts with a made-up sample household. Change any figure.</small></p>
+<nav class="top" id="top" aria-label="Headline results"></nav>
+<div class="cols">
+<div class="in"><div id="in"></div><button id="reset">Restore sample</button></div>
+<div class="out">
+<section>
+<h2>Your household digital twin</h2>
+<div class="people" id="people" role="img"></div>
+<p id="twin"></p>
+</section>
+<section id="s1">
+<h2>Scenario 1: income pauses</h2>
+<p>The primary earner’s income stops. Savings and other continuing income count. <b>Term life cover does not count.</b></p>
+<label><span id="ml"></span><input type="range" id="months" min="1" max="36" value="14"></label>
+<p class="big" id="run"></p>
+<div class="bar" id="barA"></div>
+<p id="textA" aria-live="polite"></p>
+<div class="cal" id="cal"></div>
+<h3>Try a fix</h3>
+<label><span id="cl"></span><input type="range" id="cut" min="0" max="40" step="5" value="0"></label>
+<label>Extra emergency savings (₹)<input type="number" id="extra" min="0" value="0"></label>
+<div id="compare"></div>
+<p id="fix" aria-live="polite"></p>
+</section>
+<section id="s2">
+<h2>Scenario 2: primary earner is lost</h2>
+<label><input type="checkbox" id="valid" checked>Include term life cover (assumes an active policy and an accepted claim)</label>
+<p class="big" id="gapB" aria-live="polite"></p>
+<div class="bar" id="barB"></div>
+<p id="textB"></p>
+<h3>What this includes</h3>
+<ul>
+<li>The outstanding loan is paid off in full, so monthly EMIs are not counted again.</li>
+<li>Monthly education fees are not counted again. Put all remaining education costs in the future education fund.</li>
+<li>Living costs, minus other continuing income, are multiplied by the years of support.</li>
+<li>Health insurance is not treated as available money.</li>
+</ul>
+</section>
+<section id="s3">
+<h2>Scenario 3: medical emergency during the pause</h2>
+<label>Hospital bill (₹)<input type="number" id="bill" min="0" value="800000"></label>
+<p id="med" aria-live="polite"></p>
+<small>Assumes an active health policy pays up to the cover amount. Real policies may have waiting periods, co-payments, exclusions and limits.</small>
+</section>
+<section class="insight" aria-live="polite">
+<h2 id="it">Family insight</h2>
+<p id="insight"></p>
+<small id="src"></small>
+</section>
+<small>An educational estimate, not financial advice or a prediction. A gap is not an amount of insurance you must buy. It ignores inflation, investment returns and taxes. <span id="privacy"></span></small>
+</div>
+</div>
+</main>
+<script>
+// Set this to your backend URL (for example "/api/insight") to turn on AI explanations.
+// It receives the calculated facts as JSON and should return {"text": "..."}.
+const AI_ENDPOINT=location.protocol.startsWith('http')?'/api/insight':'';
+
+const GROUPS={
+'Family profile':[['earners','Earning members (including primary)',1],['deps','Dependants',3],['income','Primary earner’s monthly income (₹)',90000],['other','Other monthly income that continues (₹)',0],['kids','Children in education',2]],
+'Monthly costs and savings':[['living','Living costs per month (₹)',45000],['emi','Loan EMI per month (₹)',20000],['edu','Education fees per month (₹)',10000],['savings','Savings you can use now (₹)',600000]],
+'Insurance and future needs':[['cover','Term life cover on primary earner (₹)',5000000],['health','Health insurance cover (₹)',500000],['loan','Outstanding loan (₹)',2500000],['goal','Future education fund needed (₹)',1000000],['years','Years the family needs support',10]]};
+const FIELDS=Object.values(GROUPS).flat();
+const $=id=>document.getElementById(id);
+$('in').innerHTML=Object.entries(GROUPS).map(([title,list])=>`<fieldset><legend>${title}</legend>${list.map(([k,l,v])=>`<label>${l}<input type="number" min="0" id="${k}" value="${v}"></label>`).join('')}</fieldset>`).join('');
+const val=id=>Math.max(0,Number($(id).value)||0);
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+
+// Calculation engine: pure functions you can port to FastAPI.
+function incomePause(d,months){
+  const burn=Math.max(0,d.living+d.emi+d.edu-d.other);
+  const need=burn*months;
+  return {burn,need,runway:burn?d.savings/burn:Infinity,shortfall:Math.max(0,need-d.savings)};
+}
+function earnerLoss(d,includeCover){
+  const living=Math.max(0,d.living-d.other)*12*d.years;
+  const need=d.loan+d.goal+living;
+  const have=d.savings+(includeCover?d.cover:0);
+  return {living,need,have,gap:Math.max(0,need-have)};
+}
+
+// Plain-language explanation using rules (not AI).
+function explain(f){
+  if(!f.burn) return 'Continuing income covers the monthly costs you entered, so this pause creates no shortfall.';
+  let t=`Your current savings can support about ${f.runway.toFixed(1)} months of expenses if the primary income stops. `;
+  if(f.shortfall){
+    t+=`For a ${f.months}-month interruption, the estimated shortfall is ${inr(f.shortfall)}. Closing it would take that much extra savings, or spending about ${inr(f.shortfall/f.months)} less each month. Review your emergency savings and monthly commitments.`;
+  } else t+=`That covers a ${f.months}-month interruption. Keep the emergency fund separate and review it when costs change.`;
+  return t;
+}
+function explainAll(f){
+  let t=explain(f);
+  t+=f.earnerLossGap?` If the primary earner is lost, the estimated gap is ${inr(f.earnerLossGap)} on these assumptions.`:' If the primary earner is lost, these inputs show no gap.';
+  if(f.medicalOutOfPocket) t+=` A hospital bill could take ${inr(f.medicalOutOfPocket)} from savings.`;
+  return t;
+}
+
+let timer,latest=0;
+function showInsight(facts){
+  const id=++latest;
+  $('it').textContent='Family insight';
+  $('insight').textContent=explainAll(facts);
+  $('src').textContent='Written by fixed rules from the calculated figures.';
+  clearTimeout(timer);
+  if(!AI_ENDPOINT) return;
+  timer=setTimeout(async()=>{
+    try{
+      const r=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(facts)});
+      if(!r.ok) return;
+      const {text}=await r.json();
+      if(id!==latest||!text) return; // ignore out-of-date replies
+      $('it').textContent='AI family insight';
+      $('insight').textContent=text;
+      $('src').textContent='AI-written explanation. The figures come from the calculator; check the wording against them.';
+    }catch(e){/* keep the rule-based text */}
+  },800);
+}
+
+function bar(el,have,need){
+  const p=need?Math.min(100,have/need*100):100;
+  el.innerHTML=`<i style="width:${p}%"></i><b style="width:${100-p}%"></b>`;
+}
+
+function update(){
+  const d=Object.fromEntries(FIELDS.map(([k])=>[k,val(k)]));
+  const m=val('months'),a=incomePause(d,m),b=earnerLoss(d,$('valid').checked);
+  const fixed={...d,living:d.living*(1-val('cut')/100),savings:d.savings+val('extra')};
+  const f=incomePause(fixed,m);
+
+  const earners=Math.min(12,Math.floor(d.earners)),deps=Math.min(12,Math.floor(d.deps));
+  $('people').innerHTML='<span></span>'.repeat(earners)+'<span class="dep"></span>'.repeat(deps);
+  $('people').setAttribute('aria-label',`${d.earners} earning members, ${d.deps} dependants`);
+  const surplus=d.income+d.other-d.living-d.emi-d.edu;
+  $('twin').textContent=`Filled circles: ${d.earners} earning. Outlined: ${d.deps} dependants. Children in education: ${d.kids}. Monthly ${surplus<0?'deficit':'surplus'} today: ${inr(Math.abs(surplus))}. Policies: term life ${inr(d.cover)}, health ${inr(d.health)}.`;
+
+  $('ml').textContent=`Length of pause: ${m} months`;
+  $('run').textContent=a.burn?`${a.runway.toFixed(1)} months of runway`:'Income covers all costs';
+  bar($('barA'),d.savings,a.need);
+  $('textA').innerHTML=`${inr(a.burn)} a month × ${m} = ${inr(a.need)} needed. <span class="g">Shortfall: ${inr(a.shortfall)}</span>`;
+  const now=new Date();
+  $('cal').innerHTML=Array.from({length:m},(_,i)=>{
+    const label=new Date(now.getFullYear(),now.getMonth()+i+1,1).toLocaleDateString('en-IN',{month:'short',year:'2-digit'});
+    const ok=f.burn*(i+1)<=fixed.savings;
+    return `<span class="${ok?'':'no'}">${label}<br>${ok?'paid':'short'}</span>`;
+  }).join('');
+  $('cl').textContent=`Trim living costs by ${val('cut')}%`;
+  const show=x=>x.burn?x.runway.toFixed(1)+' months':'no limit';
+  $('fix').innerHTML=`Runway: ${show(a)} now, <b>${show(f)}</b> with these changes. Remaining shortfall: <b>${inr(f.shortfall)}</b>. The calendar shows the changed plan.`;
+
+  $('gapB').textContent=b.gap?`${inr(b.gap)} estimated gap`:'No gap on these inputs';
+  bar($('barB'),b.have,b.need);
+  $('textB').innerHTML=`Need: loan ${inr(d.loan)} + education ${inr(d.goal)} + living costs for ${d.years} years ${inr(b.living)} = <b>${inr(b.need)}</b><br>Have: savings${$('valid').checked?' + life cover':''} = <b>${inr(b.have)}</b>`;
+
+  $('privacy').textContent=AI_ENDPOINT?'Calculated figures are sent to the AI service to write the explanation.':'Your figures stay in this page and are not sent anywhere.';
+  const bill=val('bill'),oop=Math.max(0,bill-d.health);
+  const sick=incomePause({...d,savings:Math.max(0,d.savings-oop)},m);
+  const unpaid=Math.max(0,oop-d.savings);
+  $('med').innerHTML=`Insurance pays ${inr(Math.min(bill,d.health))}; you pay <b>${inr(oop)}</b>. Runway: ${show(a)} → <b class="g">${show(sick)}</b>.${unpaid?` Savings cannot cover ${inr(unpaid)} of the bill.`:''}`;
+
+  $('compare').innerHTML=[['Now',a],['With changes',f]].map(([n,x])=>`${n}: ${show(x)}<div class="bar"><i style="width:${x.burn?Math.min(100,x.runway/m*100):100}%"></i></div>`).join('');
+
+  $('top').innerHTML=[['s1',show(a),'Runway if income pauses'],['s2',inr(b.gap),'Gap if the earner is lost'],['s3',inr(oop),'You pay in a medical emergency']].map(([id,n,l])=>`<a href="#${id}"><b>${n}</b>${l}</a>`).join('');
+
+  [...FIELDS.map(([k])=>k),'extra','bill'].forEach(k=>{
+    const el=$(k),bad=el.value===''||Number(el.value)<0;
+    let note=el.nextElementSibling;
+    if(!note){note=document.createElement('em');note.className='warn';el.after(note);}
+    note.textContent=bad?'Enter 0 or more. This is counted as 0 for now.':'';
+    el.setAttribute('aria-invalid',bad);
+  });
+
+  showInsight({medicalOutOfPocket:oop,months:m,burn:a.burn,runway:a.burn?a.runway:null,shortfall:a.shortfall,earnerLossGap:b.gap,dependants:d.deps});
+}
+document.addEventListener('input',update);
+$('reset').onclick=()=>{
+  FIELDS.forEach(([k,,v])=>$(k).value=v);
+  $('months').value=14;$('cut').value=0;$('extra').value=0;$('valid').checked=true;$('bill').value=800000;
+  update();
+};
+update();
+</script>
+</body>
+</html>
